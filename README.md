@@ -4,6 +4,15 @@ Built for **INCURSION 2027**.
 
 CertiProof AI is a working, end-to-end, consent-based Proof-of-Work evidence collection and verification platform. It collects session metadata via a modular `RingsAdapter` (currently running in clearly labelled **Rings Demo Mode** because no live public local Rings API exists), runs every record through **four independent verification agents**, protects candidate identity by default with **server-side selective disclosure**, and issues **cryptographically signed Ed25519 + SHA-256 QR Smart Cards** (web & downloadable PDF) that recruiters can verify in under 60 seconds.
 
+## Rings Integration
+
+For detailed information about the Rings adapter architecture, activity
+signals, synthetic personas, local JSON ingestion, consent controls,
+and verification workflow, see:
+
+[Read the Rings Integration Documentation](RINGS_README.md)
+
+
 ---
 
 ## Architecture
@@ -40,34 +49,40 @@ certiproof-ai/
 
 ---
 
-## Exact Run Commands
+## Exact Run Commands (Windows – VS Code PowerShell)
 
 ### 1. Backend (FastAPI on port 8000)
 
-```bash
-cd /home/antigravity/certiproof-ai/backend
-./.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```powershell
+cd backend
+.\.venv\Scripts\Activate.ps1
+uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 
-API docs: `http://localhost:8000/docs`
+API docs: http://localhost:8000/docs
 
 ### 2. Frontend (Vite React on port 5173)
 
-```bash
-cd /home/antigravity/certiproof-ai/frontend
+Open a **second VS Code terminal**:
+
+```powershell
+cd frontend
 npm run dev
 ```
 
-Open: `http://localhost:5173`
+Open: http://localhost:5173
 
 ### 3. Run Automated Tests
 
-```bash
-cd /home/antigravity/certiproof-ai
-./backend/.venv/bin/pytest tests/test_certiproof.py -v
+Open another VS Code terminal:
+
+```powershell
+cd ..
+.\backend\.venv\Scripts\Activate.ps1
+pytest tests/test_certiproof.py -v
 ```
 
----
+Note: These commands assume your Python virtual environment is located at backend\.venv and dependencies are already installed. Keep the backend terminal running while starting the frontend
 
 ## Demo Accounts (Password: `demo1234`)
 
