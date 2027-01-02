@@ -12,6 +12,7 @@ from synthetic_evidence_generator import generate_scenario
 
 from .agents.certificate_agent import certificate_agent
 from .agents.decision_engine import decision_engine
+from .config import settings
 from .database import Base, engine
 from .models import (
     Certificate,
@@ -45,7 +46,7 @@ def _create_user(
     bio: str = "",
     persona_tag: str = "",
 ) -> User:
-    pw_hash, pw_salt = hash_password("demo1234")
+    pw_hash, pw_salt = hash_password(settings.demo_password)
     user = User(
         email=email,
         full_name=full_name,

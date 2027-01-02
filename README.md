@@ -12,6 +12,18 @@ and verification workflow, see:
 
 [Read the Rings Integration Documentation](RINGS_README.md)
 
+## Render Demo Deployment
+
+The root `render.yaml` defines the FastAPI backend and React static site. In
+Render, create a Blueprint from this repository and deploy its `main` branch.
+Render generates the backend `AUTH_SECRET` and `DEMO_PASSWORD`; use the
+`DEMO_PASSWORD` stored in the backend service environment to sign in. The
+deployed login page does not display the local demo password.
+
+This Blueprint uses Render's free, ephemeral web service. Its SQLite database,
+uploaded documents, and generated signing key are demo-only and can reset when
+the service restarts or redeploys. The local database, uploaded files, and
+private signing key are excluded from Git and are not deployed.
 
 ---
 
@@ -84,8 +96,10 @@ pytest tests/test_certiproof.py -v
 
 Note: These commands assume your Python virtual environment is located at backend\.venv and dependencies are already installed. Keep the backend terminal running while starting the frontend
 
-## Demo Accounts (Password: `demo1234`)
+## Demo Accounts
 
+For local development, seeded accounts use `demo1234`. Render deployments use
+the separately generated `DEMO_PASSWORD` described above.
 | Role | Email | Story |
 |---|---|---|
 | Candidate (Genuine) | `aarav@demo.certiproof.in` | Verified Python & SQL sessions, signed card `CP-2027-AARAV-01` |

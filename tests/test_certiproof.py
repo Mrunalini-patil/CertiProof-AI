@@ -34,6 +34,22 @@ def _fresh_client() -> TestClient:
     return TestClient(app)
 
 
+def test_seeded_accounts_use_configured_demo_password(monkeypatch):
+    monkeypatch.setattr(settings, "demo_password", "deployment-only-secret")
+    with _fresh_client() as client:
+        accepted = client.post(
+            "/api/auth/login",
+            json={"email": "admin@demo.certiproof.in", "password": "deployment-only-secret"},
+        )
+        rejected = client.post(
+            "/api/auth/login",
+            json={"email": "admin@demo.certiproof.in", "password": "demo1234"},
+        )
+
+    assert accepted.status_code == 200
+    assert rejected.status_code == 401
+
+
 def test_reviewer_candidate_overview_includes_evidence_and_card_integrity(tmp_path):
     engine = create_engine(
         f"sqlite:///{tmp_path / 'reviewer-overview.db'}",

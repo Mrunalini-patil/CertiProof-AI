@@ -1,4 +1,8 @@
 const TOKEN_KEY = 'certiproof_token';
+const configuredApiBase = (import.meta.env.VITE_API_BASE_URL || '').trim();
+const apiBase = configuredApiBase
+  ? (/^https?:\/\//i.test(configuredApiBase) ? configuredApiBase : `https://${configuredApiBase}`).replace(/\/+$/, '')
+  : '';
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -19,7 +23,7 @@ export async function api(path, options = {}) {
   if (!isFormData && options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
-  const res = await fetch(path, {
+  const res = await fetch(`${apiBase}${path}`, {
     ...options,
     headers,
     body: isFormData

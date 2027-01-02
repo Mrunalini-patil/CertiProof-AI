@@ -1376,7 +1376,7 @@ def list_shares(user: User = Depends(require_roles("candidate", "admin")), db: S
             "employer_name": s.employer_name,
             "employer_email": s.employer_email,
             "share_token": s.share_token,
-            "share_url": f"{settings.public_app_url}/verify/{card.proof_id if card else ''}?token={s.share_token}",
+            "share_url": f"{settings.public_app_base_url}/verify/{card.proof_id if card else ''}?token={s.share_token}",
             "reveal_name": s.reveal_name,
             "reveal_college": s.reveal_college,
             "reveal_email": s.reveal_email,
@@ -1426,7 +1426,7 @@ def create_share(body: ShareCreateRequest, user: User = Depends(require_roles("c
         actor_role="candidate",
     ))
     db.commit()
-    return {"id": share.id, "share_token": share.share_token, "share_url": f"{settings.public_app_url}/verify/{card.proof_id}?token={share.share_token}"}
+    return {"id": share.id, "share_token": share.share_token, "share_url": f"{settings.public_app_base_url}/verify/{card.proof_id}?token={share.share_token}"}
 
 
 @app.put("/api/shares/{share_id}")
@@ -1535,7 +1535,7 @@ def generate_card(body: GenerateCardRequest, user: User = Depends(require_roles(
 
 @app.get("/api/cards/{proof_id}/qr.png")
 def card_qr_png(proof_id: str, token: Optional[str] = Query(default=None)):
-    url = f"{settings.public_app_url}/verify/{proof_id}"
+    url = f"{settings.public_app_base_url}/verify/{proof_id}"
     if token:
         url = f"{url}?token={token}"
     png = generate_qr_png_bytes(url)

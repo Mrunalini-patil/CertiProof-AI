@@ -18,12 +18,14 @@ const ROLE_ICON = {
   admin: Settings,
 };
 
+const showLocalDemoPassword = import.meta.env.VITE_SHOW_DEMO_PASSWORD !== 'false';
+
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [accounts, setAccounts] = useState([]);
   const [email, setEmail] = useState('aarav@demo.certiproof.in');
-  const [password, setPassword] = useState('demo1234');
+  const [password, setPassword] = useState(showLocalDemoPassword ? 'demo1234' : '');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -61,7 +63,9 @@ export default function LoginPage() {
         <div className="lg:col-span-5 card-surface p-7">
           <h1 className="text-2xl font-bold text-[#0A1628]">Sign In to CertiProof AI</h1>
           <p className="text-sm text-slate-600 mt-1">
-            Use any seeded account below (password: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">demo1234</code>).
+            {showLocalDemoPassword
+              ? <>Use any seeded account below (password: <code className="bg-slate-100 px-1.5 py-0.5 rounded font-mono text-xs">demo1234</code>).</>
+              : 'Enter the configured demo password, then choose a seeded account.'}
           </p>
 
           <form
@@ -121,8 +125,8 @@ export default function LoginPage() {
               return (
                 <button
                   key={acc.email}
-                  onClick={() => handleLogin(acc.email, 'demo1234')}
-                  disabled={loading}
+                  onClick={() => handleLogin(acc.email, password)}
+                  disabled={loading || !password}
                   className="card-surface card-surface-hover p-4 text-left flex flex-col gap-2 cursor-pointer"
                 >
                   <div className="flex items-start justify-between gap-2 w-full">

@@ -430,7 +430,7 @@ def serialize_card_view(
         contributions.append(row)
 
     disclosed_fields = [k for k, v in allow.items() if v]
-    verify_url = f"{settings.public_app_url}/verify/{card.proof_id}"
+    verify_url = f"{settings.public_app_base_url}/verify/{card.proof_id}"
     if share is not None:
         verify_url = f"{verify_url}?token={share.share_token}"
 

@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     database_url: str = f"sqlite:///{BASE_DIR / 'backend' / 'certiproof.db'}"
     auth_secret: str = "certiproof-incursion-2027-local-dev-secret-change-me"
+    demo_password: str = "demo1234"
     token_ttl_hours: int = 72
     public_app_url: str = "http://localhost:5173"
     api_base_url: str = "http://localhost:8000"
@@ -17,6 +18,13 @@ class Settings(BaseSettings):
     signing_keys_dir: str = str(BASE_DIR / "backend" / "keys")
     uploads_dir: str = str(BASE_DIR / "backend" / "uploads")
     active_key_id: str = "certiproof-ed25519-2027-01"
+
+    @property
+    def public_app_base_url(self) -> str:
+        value = self.public_app_url.rstrip("/")
+        if value.startswith(("http://", "https://")):
+            return value
+        return f"https://{value}"
 
     rings_adapter_mode: str = "demo"
     rings_api_url: str = ""
