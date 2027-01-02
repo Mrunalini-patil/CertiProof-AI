@@ -17,10 +17,7 @@ services:
       - key: DEMO_PASSWORD
         generateValue: true
       - key: PUBLIC_APP_URL
-        fromService:
-          type: web
-          name: certiproof-ai-mrunalini-web
-          property: host
+        value: https://certiproof-ai-mrunalini-web.onrender.com
 
   - type: web
     name: certiproof-ai-mrunalini-web
@@ -31,10 +28,7 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_BASE_URL
-        fromService:
-          type: web
-          name: certiproof-ai-mrunalini-api
-          property: host
+        value: https://certiproof-ai-mrunalini-api.onrender.com
       - key: VITE_SHOW_DEMO_PASSWORD
         value: "false"
     routes:
