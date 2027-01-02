@@ -17,7 +17,15 @@ from app.agents.decision_engine import decision_engine
 from app.config import settings
 from app.database import Base, SessionLocal, get_db, init_db
 from app.main import app, get_current_user
-from app.models import Certificate, EvidenceRecord, ProofCard, ReviewCase, SyntheticLabRun, User
+from app.models import (
+    Certificate,
+    CertificateVerificationRequest,
+    EvidenceRecord,
+    ProofCard,
+    ReviewCase,
+    SyntheticLabRun,
+    User,
+)
 from app.security import key_manager
 from app.seed import seed_database
 from app.services import build_proof_card_for_user
@@ -638,6 +646,108 @@ def _login(client: TestClient, email: str, password: str = "demo1234") -> str:
     r = client.post("/api/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text
     return r.json()["access_token"]
+
+
+def test_aarav_nptel_verification_syncs_admin_candidate_and_proof_card_status():
+    client = _fresh_client()
+    db = SessionLocal()
+    try:
+        aarav = db.query(User).filter(User.email == "aarav@demo.certiproof.in").one()
+        admin = db.query(User).filter(User.email == "admin@demo.certiproof.in").one()
+        certificate = db.query(Certificate).filter(
+            Certificate.user_id == aarav.id,
+            Certificate.certificate_id_code == "NPTEL26-CS-4418",
+        ).one()
+        card = db.query(ProofCard).filter(ProofCard.proof_id == "CP-2027-AARAV-01").one()
+        certificate.status = "NEEDS_HUMAN_REVIEW"
+
+        review_case = ReviewCase(
+            user_id=aarav.id,
+            certificate_id=certificate.id,
+            case_type="certificate_review",
+            status="pending",
+        )
+        db.add(review_case)
+        db.flush()
+        verification_request = CertificateVerificationRequest(
+            review_case_id=review_case.id,
+            certificate_id=certificate.id,
+            candidate_id=aarav.id,
+            request_message="Please verify the NPTEL certificate.",
+        )
+        db.add(verification_request)
+        db.flush()
+        request_id = verification_request.id
+
+        def needs_review(refs):
+            return [
+                {**ref, "status": "NEEDS_HUMAN_REVIEW"}
+                if isinstance(ref, dict) and ref.get("certificate_id_code") == "NPTEL26-CS-4418"
+                else ref
+                for ref in refs
+            ]
+
+        card.certificate_refs = needs_review(card.certificate_refs or [])
+        payload = dict(card.canonical_payload)
+        payload["certificate_refs"] = needs_review(payload.get("certificate_refs") or [])
+        payload["key_id"] = key_manager.key_id
+        card.canonical_payload = payload
+        card.sha256_hash, card.signature_b64 = key_manager.sign_payload(payload)
+        card.key_id = key_manager.key_id
+        db.commit()
+
+        seed_database(db, force_reset=False)
+    finally:
+        db.close()
+
+    with client:
+        candidate_token = _login(client, "aarav@demo.certiproof.in")
+        admin_token = _login(client, "admin@demo.certiproof.in")
+        candidate_certificates = client.get(
+            "/api/certificates",
+            headers={"Authorization": f"Bearer {candidate_token}"},
+        ).json()
+        admin_certificates = client.get(
+            "/api/certificates",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).json()
+        admin_requests = client.get(
+            "/api/admin/certificate-verification-requests",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).json()
+        reviews = client.get(
+            "/api/reviews",
+            headers={"Authorization": f"Bearer {admin_token}"},
+        ).json()
+        verified_card = client.get("/api/verify/CP-2027-AARAV-01").json()
+
+    candidate_certificate = next(
+        cert for cert in candidate_certificates
+        if cert["certificate_id_code"] == "NPTEL26-CS-4418"
+    )
+    admin_certificate = next(
+        cert for cert in admin_certificates
+        if cert["certificate_id_code"] == "NPTEL26-CS-4418"
+    )
+    admin_request = next(request for request in admin_requests if request["id"] == request_id)
+    certificate_review = next(
+        review for review in reviews
+        if review["certificate"]
+        and review["certificate"]["certificate_id_code"] == "NPTEL26-CS-4418"
+    )
+
+    assert candidate_certificate["status"] == "VERIFIED"
+    assert candidate_certificate["admin_review"]["status"] == "verified"
+    assert admin_certificate["status"] == "VERIFIED"
+    assert admin_request["status"] == "verified"
+    assert admin_request["certificate"]["status"] == "VERIFIED"
+    assert certificate_review["status"] == "approved"
+    assert verified_card["integrity"]["result"] == "AUTHENTIC"
+    card_reference = next(
+        ref for ref in verified_card["card"]["certificate_refs"]
+        if ref["certificate_id_code"] == "NPTEL26-CS-4418"
+    )
+    assert card_reference["status"] == "VERIFIED"
 
 
 def test_crypto_verification_and_tamper_detection():

@@ -16,18 +16,20 @@ from .config import settings
 from .database import Base, engine
 from .models import (
     Certificate,
+    CertificateVerificationRequest,
     ConsentSetting,
     DisclosureAuditLog,
     EmployerShare,
     IssuerEscalation,
     PrivacyPreference,
+    ProofCard,
     ReviewCase,
     SyntheticLabRun,
     User,
     VerificationMetricEvent,
     VerificationPolicy,
 )
-from .security import hash_password, sha256_bytes
+from .security import hash_password, key_manager, sha256_bytes
 from .services import (
     build_proof_card_for_user,
     log_consent_action,
@@ -167,11 +169,91 @@ def _seed_lab_history(db: Session):
     db.commit()
 
 
+def _mark_aarav_certificate_refs_verified(refs):
+    updated_refs = []
+    changed = False
+    for ref in refs or []:
+        if (
+            isinstance(ref, dict)
+            and ref.get("certificate_id_code") == "NPTEL26-CS-4418"
+            and ref.get("status") != "VERIFIED"
+        ):
+            updated_refs.append({**ref, "status": "VERIFIED"})
+            changed = True
+        else:
+            updated_refs.append(ref)
+    return updated_refs, changed
+
+
+def _mark_aarav_nptel_verified(db: Session) -> None:
+    aarav = db.query(User).filter(User.email == "aarav@demo.certiproof.in").first()
+    if aarav is None:
+        return
+
+    certificates = db.query(Certificate).filter(
+        Certificate.user_id == aarav.id,
+        Certificate.certificate_id_code == "NPTEL26-CS-4418",
+    ).all()
+    if not certificates:
+        return
+
+    admin = db.query(User).filter(User.email == "admin@demo.certiproof.in").first()
+    certificate_ids = [certificate.id for certificate in certificates]
+    changed = False
+    decided_at = datetime.now(timezone.utc)
+
+    for certificate in certificates:
+        if certificate.status != "VERIFIED":
+            certificate.status = "VERIFIED"
+            changed = True
+
+    for verification_request in db.query(CertificateVerificationRequest).filter(
+        CertificateVerificationRequest.certificate_id.in_(certificate_ids),
+        CertificateVerificationRequest.status == "pending",
+    ).all():
+        verification_request.status = "verified"
+        verification_request.admin_comment = "Marked verified in the demo seed data."
+        verification_request.decided_by = admin.id if admin else None
+        verification_request.decided_at = decided_at
+        changed = True
+
+    for review_case in db.query(ReviewCase).filter(
+        ReviewCase.certificate_id.in_(certificate_ids),
+        ReviewCase.status == "pending",
+    ).all():
+        review_case.status = "approved"
+        review_case.reviewer_id = admin.id if admin else None
+        review_case.reviewer_comment = "\n".join(filter(None, [
+            review_case.reviewer_comment,
+            "Marked verified in the demo seed data.",
+        ]))
+        changed = True
+
+    for card in db.query(ProofCard).filter(ProofCard.user_id == aarav.id).all():
+        card_refs = card.certificate_refs or []
+        payload = dict(card.canonical_payload or {})
+        payload_refs = payload.get("certificate_refs") or []
+        updated_card_refs, card_refs_changed = _mark_aarav_certificate_refs_verified(card_refs)
+        updated_payload_refs, payload_refs_changed = _mark_aarav_certificate_refs_verified(payload_refs)
+        if card_refs_changed or payload_refs_changed:
+            card.certificate_refs = updated_card_refs
+            payload["certificate_refs"] = updated_payload_refs
+            payload["key_id"] = key_manager.key_id
+            card.canonical_payload = payload
+            card.sha256_hash, card.signature_b64 = key_manager.sign_payload(payload)
+            card.key_id = key_manager.key_id
+            changed = True
+
+    if changed:
+        db.commit()
+
+
 def seed_database(db: Session, force_reset: bool = False):
     if force_reset:
         Base.metadata.drop_all(bind=engine)
         Base.metadata.create_all(bind=engine)
     elif db.query(User).first() is not None:
+        _mark_aarav_nptel_verified(db)
         if db.query(SyntheticLabRun.id).first() is None:
             _seed_lab_history(db)
         return
@@ -355,7 +437,7 @@ def seed_database(db: Session, force_reset: bool = False):
         missing_fields=aarav_report["missing_fields"],
         flags=aarav_report["flags"],
         is_duplicate=False,
-        status="NEEDS_HUMAN_REVIEW",
+        status="VERIFIED",
         confidence_score=aarav_report["confidence_score"],
         issuer_verification_status="unverified",
         verification_url=aarav_report["verification_url"],
